@@ -1,0 +1,59 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:6-jammy
+    container_name: landing_db
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: ultrasecret123
+      MONGO_INITDB_DATABASE: landing_cms
+    volumes:
+      - mongo_data:/data/db
+      - ./mongo-init.js:/docker-entrypoint-initdb.d/mongo-init.js:ro
+    ports:
+      - "27017:27017"
+    networks:
+      - landing_network
+
+  backend:
+    build: ./backend
+    container_name: landing_api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      MONGODB_URI: mongodb://admin:ultrasecret123@mongodb:27017/landing_cms?authSource=admin
+      JWT_SECRET: your-super-secret-jwt-key-change-this-in-production
+      ADMIN_EMAIL: admin@example.com
+      ADMIN_PASSWORD: admin123
+    volumes:
+      - ./backend/uploads:/app/uploads
+      - ./backend/public:/app/public
+    ports:
+      - "5000:5000"
+    depends_on:
+      - mongodb
+    networks:
+      - landing_network
+
+  frontend:
+    build: ./frontend
+    container_name: landing_client
+    restart: unless-stopped
+    environment:
+      REACT_APP_API_URL: http://localhost:5000/api
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    networks:
+      - landing_network
+
+volumes:
+  mongo_data:
+
+networks:
+  landing_network:
+    driver: bridge
